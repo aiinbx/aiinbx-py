@@ -30,10 +30,51 @@ with AIInbx() as client:  # reads AI_INBX_API_KEY
 
 The default base URL is `https://api.aiinbx.com/api/v2`. Use `base_url=` to point
 the client at a local or self-hosted API. Requests time out after 60 seconds. The
-client retries a 429 up to two times always, and network failures, HTTP 408 and 5xx
-when a retry cannot act twice — a `GET`, `PUT` or `DELETE`, or a send, reply or
+client retries a 429 with a `Retry-After` of a minute or less up to two times always, and network failures,
+HTTP 408 and 5xx when a retry cannot act twice — a `GET`, `PUT` or `DELETE`, or a send, reply or
 forward with an `idempotency_key` — honoring `Retry-After`. It never retries a 409
 or other 4xx.
+
+## Start in a sandbox
+
+A sandbox is a workspace that runs the whole API and delivers nothing: sends are
+reported delivered without leaving AI Inbx, and nothing is billed. Creating one
+takes no API key; a client without one makes only this call.
+
+```python
+from aiinbx import AIInbx
+
+with AIInbx() as anonymous:
+    sandbox = anonymous.sandboxes.create({"name": "Yourapp"})
+
+# The key is returned only once.
+with AIInbx(api_key=sandbox["api_key"]["key"]) as client:
+    # The provided domain is None when it could not be made at once; it is made
+    # shortly after, and then listed with `provided` true.
+    domain = sandbox["domain"] or next(
+        (domain for domain in client.domains.iter() if domain["provided"]), None
+    )
+    if domain is None:
+        raise RuntimeError("The provided domain is not made yet")
+    client.emails.send(
+        {
+            "from_": f"hello@{domain['name']}",
+            # Answers, so the reply arrives as email.received.
+            "to": ["reply@simulator.aiinbx.com"],
+            "subject": "Hello",
+            "text": "Sent from a sandbox.",
+        }
+    )
+    # A link for the person who will own the workspace; nothing is mailed.
+    url = client.claim_links.create()["url"]
+```
+
+`sandbox_emails.receive` writes an email into the sandbox as if it came from
+outside. Until a person claims the workspace, its keys can do everything but
+invite people and go live. At the claim they become the claimer's keys and
+keep doing everything they did, with an owner's rights. Once the owner has
+chosen a plan, `workspaces.go_live()` with one of those keys makes the
+workspace live, as does **Go live** in the console.
 
 ## Async
 

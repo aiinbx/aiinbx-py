@@ -10,6 +10,7 @@ from .._resources import (
     AsyncAddresses,
     AsyncApiKeys,
     AsyncAttachments,
+    AsyncClaimLinks,
     AsyncDomains,
     AsyncEmails,
     AsyncEvents,
@@ -22,6 +23,7 @@ from .._resources import (
     AsyncRawAddresses,
     AsyncRawApiKeys,
     AsyncRawAttachments,
+    AsyncRawClaimLinks,
     AsyncRawDomains,
     AsyncRawEmails,
     AsyncRawEvents,
@@ -31,17 +33,22 @@ from .._resources import (
     AsyncRawOauthApps,
     AsyncRawPacing,
     AsyncRawPacingRules,
+    AsyncRawSandboxEmails,
+    AsyncRawSandboxes,
     AsyncRawSpaces,
     AsyncRawSuppressions,
     AsyncRawThreads,
     AsyncRawWebhookEndpoints,
     AsyncRawWorkspaces,
+    AsyncSandboxEmails,
+    AsyncSandboxes,
     AsyncSpaces,
     AsyncSuppressions,
     AsyncThreads,
     AsyncWebhookEndpoints,
     AsyncWorkspaces,
     Attachments,
+    ClaimLinks,
     Domains,
     Emails,
     Events,
@@ -54,6 +61,7 @@ from .._resources import (
     RawAddresses,
     RawApiKeys,
     RawAttachments,
+    RawClaimLinks,
     RawDomains,
     RawEmails,
     RawEvents,
@@ -63,11 +71,15 @@ from .._resources import (
     RawOauthApps,
     RawPacing,
     RawPacingRules,
+    RawSandboxEmails,
+    RawSandboxes,
     RawSpaces,
     RawSuppressions,
     RawThreads,
     RawWebhookEndpoints,
     RawWorkspaces,
+    SandboxEmails,
+    Sandboxes,
     Spaces,
     Suppressions,
     Threads,
@@ -113,6 +125,9 @@ class Resources:
         self.workspaces = Workspaces(client)
         self.members = Members(client)
         self.invitations = Invitations(client)
+        self.sandboxes = Sandboxes(client)
+        self.claim_links = ClaimLinks(client)
+        self.sandbox_emails = SandboxEmails(client)
         self.attachments = Attachments(client)
 
 
@@ -136,6 +151,9 @@ class RawResources:
         self.workspaces = RawWorkspaces(client)
         self.members = RawMembers(client)
         self.invitations = RawInvitations(client)
+        self.sandboxes = RawSandboxes(client)
+        self.claim_links = RawClaimLinks(client)
+        self.sandbox_emails = RawSandboxEmails(client)
         self.attachments = RawAttachments(client)
 
 
@@ -159,6 +177,9 @@ class AsyncResources:
         self.workspaces = AsyncWorkspaces(client)
         self.members = AsyncMembers(client)
         self.invitations = AsyncInvitations(client)
+        self.sandboxes = AsyncSandboxes(client)
+        self.claim_links = AsyncClaimLinks(client)
+        self.sandbox_emails = AsyncSandboxEmails(client)
         self.attachments = AsyncAttachments(client)
 
 
@@ -182,4 +203,7 @@ class AsyncRawResources:
         self.workspaces = AsyncRawWorkspaces(client)
         self.members = AsyncRawMembers(client)
         self.invitations = AsyncRawInvitations(client)
+        self.sandboxes = AsyncRawSandboxes(client)
+        self.claim_links = AsyncRawClaimLinks(client)
+        self.sandbox_emails = AsyncRawSandboxEmails(client)
         self.attachments = AsyncRawAttachments(client)

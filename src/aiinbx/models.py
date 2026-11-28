@@ -241,6 +241,7 @@ FullEmail = TypedDict(
         "id": str,
         "thread_id": str,
         "space_id": str | None,
+        "sandbox": bool,
         "direction": EmailDirection,
         "status": EmailStatus,
         "from": EmailAddress,
@@ -1258,6 +1259,15 @@ class UpdateWorkspaceRequest(TypedDict):
     """
 
 
+class GoLiveRequest(TypedDict):
+    keep: NotRequired[bool]
+    """Keep what is set up: API keys, webhook endpoints, domains, pacing rules and settings. False
+    empties the workspace: every API key is revoked, this one too, webhook endpoints, domains and
+    rules are removed and settings go back to their defaults. The provided domain and its
+    built-in rules stay either way.
+    """
+
+
 class UpdateMemberRequest(TypedDict):
     role: MemberRole
 
@@ -1266,6 +1276,104 @@ class CreateInvitationRequest(TypedDict):
     email: str
     """The address to invite."""
     role: NotRequired[MemberRole]
+
+
+class CreateWorkspaceRequest(TypedDict):
+    name: str
+    """The workspace's name; its slug and provided domain follow it."""
+
+
+class CreateSandboxRequest(TypedDict):
+    name: NotRequired[str]
+    """The workspace's name; its slug and provided domain follow it. Left out, a name is made up."""
+
+
+class SimulateInboundEmailRequestVerdicts(TypedDict):
+    spam: NotRequired[Literal["PASS", "FAIL"]]
+    """`FAIL` files the email as spam: it still arrives and fires `email.received`, with the
+    category `spam`.
+    """
+    spf: NotRequired[Literal["PASS", "FAIL"]]
+    dkim: NotRequired[Literal["PASS", "FAIL"]]
+    dmarc: NotRequired[Literal["PASS", "FAIL"]]
+
+
+class SimulateInboundEmailRequest(TypedDict):
+    from_: Sender
+    """Who writes, `dana@example.net` or `Dana <dana@example.net>`: anyone."""
+    to: str | list[str]
+    """Addresses of this workspace, each on one of its domains: one address or a list, at most 100."""
+    cc: NotRequired[str | list[str]]
+    """Cc recipients: one address or a list, at most 100."""
+    reply_to: NotRequired[str | list[str]]
+    """Where replies go (Reply-To), when not to the sender: one address or a list, at most 100."""
+    subject: NotRequired[str]
+    """The subject line."""
+    in_reply_to: NotRequired[str]
+    """The Message-ID the email answers, with or without angle brackets: one the workspace sent, to
+    write a reply into its thread.
+    """
+    references: NotRequired[list[str]]
+    """The Message-IDs of the conversation so far, oldest first. `in_reply_to` is added at the end
+    when it is not already there.
+    """
+    attachments: NotRequired[list[AttachmentInput]]
+    """Files attached, at most 20 and 3 MB decoded in total: `filename`, `content_type` and
+    `content` in base64, and a `cid` to make one an inline image.
+    """
+    text: NotRequired[str]
+    """The plain-text body."""
+    html: NotRequired[str]
+    """The HTML body."""
+    headers: NotRequired[dict[str, str]]
+    """Extra headers on the email, as the sender's mail system wrote them: `Auto-Submitted:
+    auto-replied` or `X-Autoreply` for an automatic reply, `Precedence: bulk`, `List-Id` and
+    `List-Unsubscribe` for a mailing list, or headers of your own. They are on the email's
+    `headers`, and its category is read from them as from real mail's. `From`, `Sender`, `To`,
+    `Cc`, `Bcc`, `Reply-To`, `Subject`, `Date`, `Message-ID`, `In-Reply-To`, `References`,
+    `MIME-Version` and `Content-*` are written from the request and are refused.
+    """
+    verdicts: NotRequired[SimulateInboundEmailRequestVerdicts]
+    """What the receiving checks made of the email, as its `verdicts` reads them back: each `PASS`
+    or `FAIL`, `PASS` when left out. `spf`, `dkim` and `dmarc` are recorded as given.
+    """
+
+
+class SimulateReplyRequestVerdicts(TypedDict):
+    spam: NotRequired[Literal["PASS", "FAIL"]]
+    """`FAIL` files the email as spam: it still arrives and fires `email.received`, with the
+    category `spam`.
+    """
+    spf: NotRequired[Literal["PASS", "FAIL"]]
+    dkim: NotRequired[Literal["PASS", "FAIL"]]
+    dmarc: NotRequired[Literal["PASS", "FAIL"]]
+
+
+class SimulateReplyRequest(TypedDict):
+    from_: NotRequired[Sender]
+    """Who answers, `dana@example.net` or `Dana <dana@example.net>`. Defaults to the email's first
+    `to`.
+    """
+    attachments: NotRequired[list[AttachmentInput]]
+    """Files attached, at most 20 and 3 MB decoded in total: `filename`, `content_type` and
+    `content` in base64, and a `cid` to make one an inline image.
+    """
+    text: NotRequired[str]
+    """The plain-text body."""
+    html: NotRequired[str]
+    """The HTML body."""
+    headers: NotRequired[dict[str, str]]
+    """Extra headers on the email, as the sender's mail system wrote them: `Auto-Submitted:
+    auto-replied` or `X-Autoreply` for an automatic reply, `Precedence: bulk`, `List-Id` and
+    `List-Unsubscribe` for a mailing list, or headers of your own. They are on the email's
+    `headers`, and its category is read from them as from real mail's. `From`, `Sender`, `To`,
+    `Cc`, `Bcc`, `Reply-To`, `Subject`, `Date`, `Message-ID`, `In-Reply-To`, `References`,
+    `MIME-Version` and `Content-*` are written from the request and are refused.
+    """
+    verdicts: NotRequired[SimulateReplyRequestVerdicts]
+    """What the receiving checks made of the email, as its `verdicts` reads them back: each `PASS`
+    or `FAIL`, `PASS` when left out. `spf`, `dkim` and `dmarc` are recorded as given.
+    """
 
 
 class ProblemIssuesItem(TypedDict):
@@ -1354,6 +1462,7 @@ Email = TypedDict(
         "id": str,
         "thread_id": str,
         "space_id": str | None,
+        "sandbox": bool,
         "direction": EmailDirection,
         "status": EmailStatus,
         "from": EmailAddress,
@@ -1389,6 +1498,7 @@ SendEmailResponse = TypedDict(
         "id": str,
         "thread_id": str,
         "space_id": str | None,
+        "sandbox": bool,
         "direction": EmailDirection,
         "status": EmailStatus,
         "from": EmailAddress,
@@ -1632,6 +1742,10 @@ class WebhookEventEmailReceived(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: EmailReceivedEventData
 
 
@@ -1644,6 +1758,10 @@ class WebhookEventEmailSent(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: EmailSentEventData
 
@@ -1658,6 +1776,10 @@ class WebhookEventEmailDelivered(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: EmailDeliveredEventData
 
 
@@ -1670,6 +1792,10 @@ class WebhookEventEmailBounced(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: EmailBouncedEventData
 
@@ -1684,6 +1810,10 @@ class WebhookEventEmailComplained(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: EmailComplainedEventData
 
 
@@ -1696,6 +1826,10 @@ class WebhookEventEmailFailed(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: EmailFailedEventData
 
@@ -1710,6 +1844,10 @@ class WebhookEventEmailUnsubscribed(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: EmailUnsubscribedEventData
 
 
@@ -1722,6 +1860,10 @@ class WebhookEventEmailOpened(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: EmailOpenedEventData
 
@@ -1736,6 +1878,10 @@ class WebhookEventEmailClicked(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: EmailClickedEventData
 
 
@@ -1748,6 +1894,10 @@ class WebhookEventThreadCreated(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: ThreadCreatedEventData
 
@@ -1762,6 +1912,10 @@ class WebhookEventDomainVerified(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: DomainEventData
 
 
@@ -1774,6 +1928,10 @@ class WebhookEventDomainAtRisk(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: DomainAtRiskEventData
 
@@ -1788,6 +1946,10 @@ class WebhookEventDomainRestored(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: DomainEventData
 
 
@@ -1800,6 +1962,10 @@ class WebhookEventDomainLost(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: DomainEventData
 
@@ -1814,6 +1980,10 @@ class WebhookEventMailboxConnected(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: MailboxConnectedEventData
 
 
@@ -1827,6 +1997,10 @@ class WebhookEventMailboxNeedsReauth(TypedDict):
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
     """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
+    """
     data: MailboxStateEventData
 
 
@@ -1839,6 +2013,10 @@ class WebhookEventMailboxDisconnected(TypedDict):
     space_id: str | None
     """Which space a resource is in. Null is the workspace itself — what every resource of a
     workspace that has no spaces says.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: what the event reports was simulated, and no mail was
+    sent to or received from outside AI Inbx.
     """
     data: MailboxStateEventData
 
@@ -1988,7 +2166,9 @@ class Workspace(TypedDict):
     role: WorkspaceRole | None
     """What the caller may do here: the role of the person a token acts for. Null for an API key,
     which acts with its creator's current rights: admin-only operations answer 403 once the
-    creator is no longer an admin or has left.
+    creator is no longer an admin or has left. In a workspace nobody is a member of yet, made
+    with `POST /sandboxes`, a key acts as its admin; once a person claims it, its keys become
+    that person's and act with their rights, an owner's from the claim on.
     """
     tracking: DomainTracking
     """What a domain added from now on starts with."""
@@ -1998,6 +2178,14 @@ class Workspace(TypedDict):
     arrived at already took part in: sent in, received in, or was the Reply-To of. An email with
     reply headers always joins the conversation it answers. Turn it on when several of your
     addresses write to the same contacts in the same conversations.
+    """
+    sandbox: bool
+    """Whether the workspace is a sandbox: the whole API, with no mail delivered, none arriving from
+    outside and nothing billed. `POST /workspace/go-live` makes it live.
+    """
+    going_live: bool
+    """Whether the workspace is going live right now. Until it is live it answers reads and refuses
+    every change with 409 `going_live`.
     """
     inboxes: list[Inbox] | None
     """The inboxes the caller is held to here, when it was connected as an inbox: it reads their
@@ -2038,3 +2226,20 @@ class Invitation(TypedDict):
 
 class InvitationList(TypedDict):
     data: list[Invitation]
+
+
+class SandboxCreated(TypedDict):
+    """A new sandbox workspace and its first API key. The full `api_key.key` is returned only once."""
+
+    workspace: Workspace
+    domain: Domain | None
+    """Its provided domain, `<slug>.aiinbx.app`. Null when it could not be made at once; it is made
+    shortly after.
+    """
+    api_key: ApiKeyCreated
+
+
+class ClaimLink(TypedDict):
+    url: str
+    """Where a person claims the workspace. Works once; hand it on as it is."""
+    expires_at: str

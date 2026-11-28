@@ -13,6 +13,7 @@ from typing_extensions import Unpack
 
 from ._base import RawResponse
 from ._errors import (
+    AIInbxError,
     APIConnectionError,
     APIStatusError,
     APITimeoutError,
@@ -39,7 +40,8 @@ from ._webhooks import Webhooks
 DEFAULT_BASE_URL = "https://api.aiinbx.com/api/v2"
 DEFAULT_TIMEOUT = 60.0
 DEFAULT_MAX_RETRIES = 2
-# Worth another try when sending twice cannot act twice; a 429 always is.
+# Worth another try when sending twice cannot act twice; a 429 with
+# Retry-After always is.
 _RETRY_STATUSES = {408}
 # Methods that act the same however often they are sent.
 _IDEMPOTENT_METHODS = {"GET", "HEAD", "PUT", "DELETE", "OPTIONS"}
@@ -73,25 +75,45 @@ def _replayable(method: str, headers: Mapping[str, str] | None) -> bool:
     )
 
 
-def _should_retry(status: int, replayable: bool) -> bool:
-    return status == 429 or (replayable and (status in _RETRY_STATUSES or status >= 500))
+def _should_retry(response: httpx.Response, replayable: bool) -> bool:
+    """Whether to send again. A 429 is refused before anything happened, but
+    only one with Retry-After clears by waiting; one without (a sandbox's
+    emails for the day spent) does not."""
+    status = response.status_code
+    if status == 429:
+        # A wait longer than the client would sleep is the caller's to decide on.
+        wait = _asked_wait(response)
+        return wait is not None and wait <= _MAX_WAIT
+    return replayable and (status in _RETRY_STATUSES or status >= 500)
+
+
+# The longest the client sleeps before sending again, in seconds.
+_MAX_WAIT = 60.0
+
+
+def _asked_wait(response: httpx.Response) -> float | None:
+    """The wait a response asks for in Retry-After, in seconds."""
+    value = response.headers.get("retry-after")
+    if not value:
+        return None
+    try:
+        return max(float(value), 0.0)
+    except ValueError:
+        try:
+            parsed = cast(datetime | None, email.utils.parsedate_to_datetime(value))
+        except (TypeError, ValueError):
+            return None
+        if parsed is None:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return max((parsed - datetime.now(timezone.utc)).total_seconds(), 0.0)
 
 
 def _retry_delay(response: httpx.Response | None, attempt: int) -> float:
-    if response is not None:
-        value = response.headers.get("retry-after")
-        if value:
-            try:
-                return min(max(float(value), 0.0), 60.0)
-            except ValueError:
-                try:
-                    parsed = cast(datetime | None, email.utils.parsedate_to_datetime(value))
-                except (TypeError, ValueError):
-                    parsed = None
-                if parsed is not None:
-                    if parsed.tzinfo is None:
-                        parsed = parsed.replace(tzinfo=timezone.utc)
-                    return min(max((parsed - datetime.now(timezone.utc)).total_seconds(), 0), 60)
+    wait = _asked_wait(response) if response is not None else None
+    if wait is not None:
+        return min(wait, _MAX_WAIT)
     return cast(float, min(0.5 * (2**attempt), 8.0) * (0.75 + random.random() * 0.5))
 
 
@@ -139,6 +161,25 @@ def _error_from_response(response: httpx.Response) -> APIStatusError:
     )
 
 
+def _bearer(api_key: str | None, anonymous: bool) -> str | None:
+    """The key a request carries; one that takes none carries none."""
+    if anonymous:
+        return None
+    if api_key is None:
+        raise AIInbxError("api_key is required; pass it explicitly or set AI_INBX_API_KEY")
+    return api_key
+
+
+def _authorize(request: httpx.Request, api_key: str | None) -> httpx.Request:
+    """Sets the request's ``Authorization`` to the key, over any header given with it, or
+    takes it off a request that carries none."""
+    if api_key is None:
+        request.headers.pop("Authorization", None)
+    else:
+        request.headers["Authorization"] = f"Bearer {api_key}"
+    return request
+
+
 def _raw(response: httpx.Response) -> RawResponse[Any]:
     return RawResponse(
         status_code=response.status_code,
@@ -163,16 +204,14 @@ class AIInbx(Resources):
         **shared: Unpack[SharedHeaders],
     ) -> None:
         api_key = api_key or os.getenv("AI_INBX_API_KEY")
-        if not api_key or not api_key.strip():
-            raise ValueError("api_key is required; pass it explicitly or set AI_INBX_API_KEY")
         if not 0 <= max_retries <= 5:
             raise ValueError("max_retries must be between 0 and 5")
-        self.api_key = api_key
+        # Without one, only the calls that take none: ``sandboxes.create``.
+        self.api_key = api_key if api_key and api_key.strip() else None
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
         headers = {
-            "Authorization": f"Bearer {api_key}",
             "Accept": "application/json",
             "User-Agent": f"aiinbx-python/{__version__}",
             **(default_headers or {}),
@@ -199,23 +238,27 @@ class AIInbx(Resources):
         params: Mapping[str, Any] | None = None,
         json: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        anonymous: bool = False,
         timeout: float | httpx.Timeout | None = None,
         raw: bool = False,
         binary: bool = False,
     ) -> Any:
         replayable = _replayable(method, headers)
+        request = _authorize(
+            self._http.build_request(
+                method,
+                f"{self.base_url}{path}",
+                params={k: v for k, v in (params or {}).items() if v is not None},
+                json=json,
+                headers=headers,
+                timeout=self.timeout if timeout is None else timeout,
+            ),
+            _bearer(self.api_key, anonymous),
+        )
         response: httpx.Response | None = None
         for attempt in range(self.max_retries + 1):
             try:
-                response = self._http.request(
-                    method,
-                    f"{self.base_url}{path}",
-                    params={k: v for k, v in (params or {}).items() if v is not None},
-                    json=json,
-                    headers=headers,
-                    timeout=self.timeout if timeout is None else timeout,
-                    follow_redirects=True,
-                )
+                response = self._http.send(request, follow_redirects=True)
             except httpx.TimeoutException as exc:
                 if not replayable or attempt >= self.max_retries:
                     raise APITimeoutError("Request timed out") from exc
@@ -226,7 +269,7 @@ class AIInbx(Resources):
                     raise APIConnectionError("Could not connect to the AI Inbx API") from exc
                 time.sleep(_retry_delay(None, attempt))
                 continue
-            if _should_retry(response.status_code, replayable) and attempt < self.max_retries:
+            if _should_retry(response, replayable) and attempt < self.max_retries:
                 time.sleep(_retry_delay(response, attempt))
                 continue
             break
@@ -268,16 +311,14 @@ class AsyncAIInbx(AsyncResources):
         **shared: Unpack[SharedHeaders],
     ) -> None:
         api_key = api_key or os.getenv("AI_INBX_API_KEY")
-        if not api_key or not api_key.strip():
-            raise ValueError("api_key is required; pass it explicitly or set AI_INBX_API_KEY")
         if not 0 <= max_retries <= 5:
             raise ValueError("max_retries must be between 0 and 5")
-        self.api_key = api_key
+        # Without one, only the calls that take none: ``sandboxes.create``.
+        self.api_key = api_key if api_key and api_key.strip() else None
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
         headers = {
-            "Authorization": f"Bearer {api_key}",
             "Accept": "application/json",
             "User-Agent": f"aiinbx-python/{__version__}",
             **(default_headers or {}),
@@ -304,6 +345,7 @@ class AsyncAIInbx(AsyncResources):
         params: Mapping[str, Any] | None = None,
         json: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        anonymous: bool = False,
         timeout: float | httpx.Timeout | None = None,
         raw: bool = False,
         binary: bool = False,
@@ -311,18 +353,21 @@ class AsyncAIInbx(AsyncResources):
         import asyncio
 
         replayable = _replayable(method, headers)
+        request = _authorize(
+            self._http.build_request(
+                method,
+                f"{self.base_url}{path}",
+                params={k: v for k, v in (params or {}).items() if v is not None},
+                json=json,
+                headers=headers,
+                timeout=self.timeout if timeout is None else timeout,
+            ),
+            _bearer(self.api_key, anonymous),
+        )
         response: httpx.Response | None = None
         for attempt in range(self.max_retries + 1):
             try:
-                response = await self._http.request(
-                    method,
-                    f"{self.base_url}{path}",
-                    params={k: v for k, v in (params or {}).items() if v is not None},
-                    json=json,
-                    headers=headers,
-                    timeout=self.timeout if timeout is None else timeout,
-                    follow_redirects=True,
-                )
+                response = await self._http.send(request, follow_redirects=True)
             except httpx.TimeoutException as exc:
                 if not replayable or attempt >= self.max_retries:
                     raise APITimeoutError("Request timed out") from exc
@@ -333,7 +378,7 @@ class AsyncAIInbx(AsyncResources):
                     raise APIConnectionError("Could not connect to the AI Inbx API") from exc
                 await asyncio.sleep(_retry_delay(None, attempt))
                 continue
-            if _should_retry(response.status_code, replayable) and attempt < self.max_retries:
+            if _should_retry(response, replayable) and attempt < self.max_retries:
                 await asyncio.sleep(_retry_delay(response, attempt))
                 continue
             break

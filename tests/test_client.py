@@ -7,10 +7,12 @@ import pytest
 
 from aiinbx import (
     AIInbx,
+    AIInbxError,
     APIStatusError,
     AsyncAIInbx,
     ConflictError,
     NotFoundError,
+    RateLimitError,
     RawResponse,
 )
 
@@ -26,6 +28,29 @@ def test_reads_the_conventional_api_key_environment_variable(
 
     client = AIInbx(http_client=httpx.Client(transport=httpx.MockTransport(handler)))
     assert client.emails.list()["data"] == []
+
+
+def test_creates_a_sandbox_without_a_key_and_never_sends_one_with_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("AI_INBX_API_KEY", raising=False)
+    sent: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.headers.get("authorization"))
+        return httpx.Response(201, json={"api_key": {"key": "aibx_sandbox"}})
+
+    transport = httpx.MockTransport(handler)
+    anonymous = AIInbx(http_client=httpx.Client(transport=transport))
+    created = anonymous.sandboxes.create({"name": "Yourapp"})
+    assert created["api_key"]["key"] == "aibx_sandbox"
+    with pytest.raises(AIInbxError, match="api_key is required"):
+        anonymous.emails.list()
+    AIInbx(api_key="secret", http_client=httpx.Client(transport=transport)).sandboxes.create()
+    given = {"Authorization": "Bearer given"}
+    AIInbx(default_headers=given, http_client=httpx.Client(transport=transport)).sandboxes.create()
+    anonymous.request("POST", "/sandboxes", headers=given, anonymous=True)
+    assert sent == [None, None, None, None]
 
 
 def test_send_auth_idempotency_and_input_alias() -> None:
@@ -103,7 +128,6 @@ def test_thread_forward_sends_recipient_and_note() -> None:
     assert forward["id"] == "eml_fwd"
 
 
-
 def test_thread_reply_preserves_raw_response_mode() -> None:
     client = AIInbx(
         api_key="secret",
@@ -116,7 +140,6 @@ def test_thread_reply_preserves_raw_response_mode() -> None:
     response = client.with_raw_response.threads.reply("thr_1", {"html": "<p>Thanks</p>"})
     assert isinstance(response, RawResponse)
     assert response.json()["id"] == "eml_reply"
-
 
 
 def test_sync_auto_pagination_follows_cursors() -> None:
@@ -470,7 +493,6 @@ def test_no_content_delete_returns_none() -> None:
     client.domains.delete("dom_1")
 
 
-
 @pytest.mark.asyncio
 async def test_async_client_has_resource_parity() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
@@ -570,6 +592,47 @@ def test_retries_a_send_only_with_an_idempotency_key_or_on_429() -> None:
     assert attempts_for(500, "once") == 2
     assert attempts_for(429) == 2
     assert attempts_for(409, "once") == 1
+
+
+def test_never_retries_a_429_without_retry_after() -> None:
+    attempts = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(
+            429, json={"code": "sandbox_limit_reached", "detail": "Spent for today"}
+        )
+
+    client = AIInbx(
+        api_key="secret",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    with pytest.raises(RateLimitError) as raised:
+        client.threads.reply("thr_1", {"text": "Hi"}, idempotency_key="once")
+    assert raised.value.code == "sandbox_limit_reached"
+    assert attempts == 1
+
+
+def test_never_retries_a_429_that_asks_longer_than_a_minute() -> None:
+    attempts = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(
+            429,
+            headers={"retry-after": "3600"},
+            json={"code": "too_many_requests", "detail": "Try again in an hour"},
+        )
+
+    client = AIInbx(
+        api_key="secret",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    with pytest.raises(RateLimitError):
+        client.threads.reply("thr_1", {"text": "Hi"}, idempotency_key="once")
+    assert attempts == 1
 
 
 def test_never_retries_a_conflict() -> None:
