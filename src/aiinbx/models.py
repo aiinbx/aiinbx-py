@@ -1022,8 +1022,18 @@ class UpdateDomainRequest(TypedDict):
 class ConnectMailboxRequest(TypedDict):
     provider: MailboxProvider
     """`google` for Gmail, `microsoft` for Outlook."""
+    mailbox_id: NotRequired[str]
+    """Reconnect only this mailbox in the same space through its existing app. Sign-in with another
+    account fails.
+    """
+    scopes: NotRequired[list[str]]
+    """Exact provider scope names for this connection. Defaults to the app selection for new
+    accounts. A connection can narrow Outlook Mail.ReadWrite to Mail.Read.
+    """
     app_id: NotRequired[str]
-    """Your own OAuth app to connect through, so consent shows your product's name."""
+    """Your own OAuth app to connect through. Defaults to the existing app when reconnecting by
+    mailbox_id.
+    """
     space_id: NotRequired[str]
     """Which space a created resource goes in. Omitted, the workspace itself."""
     return_to: str
@@ -1057,6 +1067,11 @@ class CreateOAuthAppRequest(TypedDict):
     """Microsoft only: the Entra tenant, for an app registered to one."""
     pubsub_topic: NotRequired[str]
     """Google only: your Pub/Sub topic, which Gmail publishes mailbox changes to."""
+    scopes: NotRequired[list[str]]
+    """Default and maximum permissions. Gmail supports gmail.readonly with optional gmail.send or
+    gmail.compose. Outlook supports Mail.Read or Mail.ReadWrite with Mail.Send. Removing sending
+    also blocks queued mail.
+    """
     accent: NotRequired[str]
     """The accent colour of your connect page."""
     tagline: NotRequired[str]
@@ -1080,6 +1095,11 @@ class UpdateOAuthAppRequest(TypedDict):
     """Microsoft only: the Entra tenant, for an app registered to one. Null clears it."""
     pubsub_topic: NotRequired[str | None]
     """Google only: your Pub/Sub topic, which Gmail publishes mailbox changes to. Null clears it."""
+    scopes: NotRequired[list[str]]
+    """Default and maximum permissions. Gmail supports gmail.readonly with optional gmail.send or
+    gmail.compose. Outlook supports Mail.Read or Mail.ReadWrite with Mail.Send. Removing sending
+    also blocks queued mail.
+    """
     accent: NotRequired[str | None]
     """The accent colour of your connect page. Null clears it."""
     tagline: NotRequired[str | None]
@@ -1624,6 +1644,12 @@ class Mailbox(TypedDict):
     name: str | None
     aliases: list[MailboxAliasesItem]
     state: MailboxState
+    requested_scopes: list[str]
+    """Permissions selected at connection time."""
+    granted_scopes: list[str]
+    """Scopes granted by the provider, using short provider scope names."""
+    can_send: bool
+    """Whether the connected mailbox can send through AI Inbx."""
     state_reason: str | None
     region: MailRegion
     app_id: str | None
@@ -1655,6 +1681,8 @@ class OAuthApp(TypedDict):
     client_id: str
     tenant: str | None
     pubsub_topic: str | None
+    scopes: list[str]
+    """Scopes requested by default for this app."""
     accent: str | None
     tagline: str | None
     support_email: str | None
