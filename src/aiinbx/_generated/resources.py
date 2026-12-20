@@ -528,7 +528,9 @@ class Emails(SyncResource):
         instead of sending twice. A live workspace with no plan fails with 402 `plan_required`,
         and one that has used its plan's emails for the month with 402 `allowance_reached`; a
         sandbox needs no plan, and counts the send as one of its emails for the day, past them
-        429 `sandbox_limit_reached`.
+        429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return self._request(
             "POST",
@@ -646,7 +648,10 @@ class Emails(SyncResource):
         Changes an email that has not gone out — a `draft` or a `scheduled` one: its recipients,
         subject, bodies, attachments or send time. Fields left out stay as they are. The email is
         composed again when it goes, so what is sent is what it says by then. One that has begun
-        sending, or was canceled or discarded, returns 409 `not_scheduled`.
+        sending, or was canceled or discarded, returns 409 `not_scheduled`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return self._request(
             "PATCH",
@@ -667,7 +672,9 @@ class Emails(SyncResource):
         Sends a draft: at the `scheduled_at` given, else at the draft's own while it is still
         ahead, else now. From here it is a `scheduled` email — counted against the plan, and
         composed again when it goes. Anything but a draft returns 409 `not_draft`; a live
-        workspace out of emails returns 402.
+        workspace out of emails returns 402. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return self._request(
             "POST",
@@ -792,7 +799,9 @@ class GeneratedThreads(SyncResource):
         replays the reply even after the thread has moved on. So does the plan: in a live
         workspace 402 `plan_required` without one, 402 `allowance_reached` once its emails are
         used up; a sandbox needs none, and counts each as one of its emails for the day, past
-        them 429 `sandbox_limit_reached`.
+        them 429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return self._request(
             "POST",
@@ -822,7 +831,10 @@ class GeneratedThreads(SyncResource):
         land on the forward. Suppression, pacing, scheduling, and idempotency behave exactly as
         on a send. So does the plan: in a live workspace 402 `plan_required` without one, 402
         `allowance_reached` once its emails are used up; a sandbox needs none, and counts each as
-        one of its emails for the day, past them 429 `sandbox_limit_reached`.
+        one of its emails for the day, past them 429 `sandbox_limit_reached`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return self._request(
             "POST",
@@ -2638,7 +2650,9 @@ class RawEmails(SyncRawResource):
         instead of sending twice. A live workspace with no plan fails with 402 `plan_required`,
         and one that has used its plan's emails for the month with 402 `allowance_reached`; a
         sandbox needs no plan, and counts the send as one of its emails for the day, past them
-        429 `sandbox_limit_reached`.
+        429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return self._request(
             "POST",
@@ -2725,7 +2739,10 @@ class RawEmails(SyncRawResource):
         Changes an email that has not gone out — a `draft` or a `scheduled` one: its recipients,
         subject, bodies, attachments or send time. Fields left out stay as they are. The email is
         composed again when it goes, so what is sent is what it says by then. One that has begun
-        sending, or was canceled or discarded, returns 409 `not_scheduled`.
+        sending, or was canceled or discarded, returns 409 `not_scheduled`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return self._request(
             "PATCH",
@@ -2746,7 +2763,9 @@ class RawEmails(SyncRawResource):
         Sends a draft: at the `scheduled_at` given, else at the draft's own while it is still
         ahead, else now. From here it is a `scheduled` email — counted against the plan, and
         composed again when it goes. Anything but a draft returns 409 `not_draft`; a live
-        workspace out of emails returns 402.
+        workspace out of emails returns 402. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return self._request(
             "POST",
@@ -2850,7 +2869,9 @@ class RawThreads(SyncRawResource):
         replays the reply even after the thread has moved on. So does the plan: in a live
         workspace 402 `plan_required` without one, 402 `allowance_reached` once its emails are
         used up; a sandbox needs none, and counts each as one of its emails for the day, past
-        them 429 `sandbox_limit_reached`.
+        them 429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return self._request(
             "POST",
@@ -2880,7 +2901,10 @@ class RawThreads(SyncRawResource):
         land on the forward. Suppression, pacing, scheduling, and idempotency behave exactly as
         on a send. So does the plan: in a live workspace 402 `plan_required` without one, 402
         `allowance_reached` once its emails are used up; a sandbox needs none, and counts each as
-        one of its emails for the day, past them 429 `sandbox_limit_reached`.
+        one of its emails for the day, past them 429 `sandbox_limit_reached`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return self._request(
             "POST",
@@ -4599,7 +4623,9 @@ class AsyncEmails(AsyncResource):
         instead of sending twice. A live workspace with no plan fails with 402 `plan_required`,
         and one that has used its plan's emails for the month with 402 `allowance_reached`; a
         sandbox needs no plan, and counts the send as one of its emails for the day, past them
-        429 `sandbox_limit_reached`.
+        429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return await self._request(
             "POST",
@@ -4718,7 +4744,10 @@ class AsyncEmails(AsyncResource):
         Changes an email that has not gone out — a `draft` or a `scheduled` one: its recipients,
         subject, bodies, attachments or send time. Fields left out stay as they are. The email is
         composed again when it goes, so what is sent is what it says by then. One that has begun
-        sending, or was canceled or discarded, returns 409 `not_scheduled`.
+        sending, or was canceled or discarded, returns 409 `not_scheduled`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return await self._request(
             "PATCH",
@@ -4739,7 +4768,9 @@ class AsyncEmails(AsyncResource):
         Sends a draft: at the `scheduled_at` given, else at the draft's own while it is still
         ahead, else now. From here it is a `scheduled` email — counted against the plan, and
         composed again when it goes. Anything but a draft returns 409 `not_draft`; a live
-        workspace out of emails returns 402.
+        workspace out of emails returns 402. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return await self._request(
             "POST",
@@ -4865,7 +4896,9 @@ class GeneratedAsyncThreads(AsyncResource):
         replays the reply even after the thread has moved on. So does the plan: in a live
         workspace 402 `plan_required` without one, 402 `allowance_reached` once its emails are
         used up; a sandbox needs none, and counts each as one of its emails for the day, past
-        them 429 `sandbox_limit_reached`.
+        them 429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return await self._request(
             "POST",
@@ -4895,7 +4928,10 @@ class GeneratedAsyncThreads(AsyncResource):
         land on the forward. Suppression, pacing, scheduling, and idempotency behave exactly as
         on a send. So does the plan: in a live workspace 402 `plan_required` without one, 402
         `allowance_reached` once its emails are used up; a sandbox needs none, and counts each as
-        one of its emails for the day, past them 429 `sandbox_limit_reached`.
+        one of its emails for the day, past them 429 `sandbox_limit_reached`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return await self._request(
             "POST",
@@ -6719,7 +6755,9 @@ class AsyncRawEmails(AsyncRawResource):
         instead of sending twice. A live workspace with no plan fails with 402 `plan_required`,
         and one that has used its plan's emails for the month with 402 `allowance_reached`; a
         sandbox needs no plan, and counts the send as one of its emails for the day, past them
-        429 `sandbox_limit_reached`.
+        429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return await self._request(
             "POST",
@@ -6806,7 +6844,10 @@ class AsyncRawEmails(AsyncRawResource):
         Changes an email that has not gone out — a `draft` or a `scheduled` one: its recipients,
         subject, bodies, attachments or send time. Fields left out stay as they are. The email is
         composed again when it goes, so what is sent is what it says by then. One that has begun
-        sending, or was canceled or discarded, returns 409 `not_scheduled`.
+        sending, or was canceled or discarded, returns 409 `not_scheduled`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return await self._request(
             "PATCH",
@@ -6827,7 +6868,9 @@ class AsyncRawEmails(AsyncRawResource):
         Sends a draft: at the `scheduled_at` given, else at the draft's own while it is still
         ahead, else now. From here it is a `scheduled` email — counted against the plan, and
         composed again when it goes. Anything but a draft returns 409 `not_draft`; a live
-        workspace out of emails returns 402.
+        workspace out of emails returns 402. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return await self._request(
             "POST",
@@ -6931,7 +6974,9 @@ class AsyncRawThreads(AsyncRawResource):
         replays the reply even after the thread has moved on. So does the plan: in a live
         workspace 402 `plan_required` without one, 402 `allowance_reached` once its emails are
         used up; a sandbox needs none, and counts each as one of its emails for the day, past
-        them 429 `sandbox_limit_reached`.
+        them 429 `sandbox_limit_reached`. From a domain, a paused sender fails with 403
+        `sending_paused`, a new workspace past its recipients for the day with 429
+        `daily_limit_reached`, and mail that reads as phishing with 422 `content_refused`.
         """
         return await self._request(
             "POST",
@@ -6961,7 +7006,10 @@ class AsyncRawThreads(AsyncRawResource):
         land on the forward. Suppression, pacing, scheduling, and idempotency behave exactly as
         on a send. So does the plan: in a live workspace 402 `plan_required` without one, 402
         `allowance_reached` once its emails are used up; a sandbox needs none, and counts each as
-        one of its emails for the day, past them 429 `sandbox_limit_reached`.
+        one of its emails for the day, past them 429 `sandbox_limit_reached`. From a domain, a
+        paused sender fails with 403 `sending_paused`, a new workspace past its recipients for
+        the day with 429 `daily_limit_reached`, and mail that reads as phishing with 422
+        `content_refused`.
         """
         return await self._request(
             "POST",
