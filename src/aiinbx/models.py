@@ -711,6 +711,38 @@ MemberRole = Literal["admin", "member"]
 """Owner is never given here: the workspace changes hands by a transfer, in the console."""
 
 
+SupportCaseStatus = Literal["open", "answered"]
+"""`open` while a message waits for support, `answered` once none does; without a new message from
+`support`, none was needed. Writing again opens it again.
+"""
+
+
+SupportCaseType = Literal["question", "problem", "billing", "account"]
+"""What it is about, broadly: `question` (how something works, or how to build it), `problem`
+(something that does not work as it should), `billing` (the plan, an invoice or a payment),
+`account` (a limit, a pause, access or a deletion).
+"""
+
+
+class SupportAttachment(TypedDict):
+    filename: str
+    content_type: str
+    size: int
+    """In bytes."""
+
+
+SupportMessage = TypedDict(
+    "SupportMessage",
+    {
+        "author": Literal["workspace", "support"],
+        "from": str,
+        "text": str,
+        "attachments": list[SupportAttachment],
+        "created_at": str,
+    },
+)
+
+
 class SenderObject(TypedDict):
     name: NotRequired[str]
     address: str
@@ -1393,6 +1425,30 @@ class SimulateReplyRequest(TypedDict):
     verdicts: NotRequired[SimulateReplyRequestVerdicts]
     """What the receiving checks made of the email, as its `verdicts` reads them back: each `PASS`
     or `FAIL`, `PASS` when left out. `spf`, `dkim` and `dmarc` are recorded as given.
+    """
+
+
+class CreateSupportCaseRequest(TypedDict):
+    type: SupportCaseType
+    subject: str
+    """What it is about."""
+    text: str
+    """What you need, in any language: what you tried, what happened and what you expected. Name
+    what it is about by id; support looks it up. Of a failed request give the call, its status,
+    `code`, `detail` and `request_id`. Leave out API keys and passwords.
+    """
+    attachments: NotRequired[list[AttachmentInput]]
+    """Files attached, such as screenshots or logs, at most 20 and 3 MB decoded in total:
+    `filename`, `content_type` and `content` in base64.
+    """
+
+
+class ReplySupportCaseRequest(TypedDict):
+    text: str
+    """The message."""
+    attachments: NotRequired[list[AttachmentInput]]
+    """Files attached, such as screenshots or logs, at most 20 and 3 MB decoded in total:
+    `filename`, `content_type` and `content` in base64.
     """
 
 
@@ -2271,3 +2327,34 @@ class ClaimLink(TypedDict):
     url: str
     """Where a person claims the workspace. Works once; hand it on as it is."""
     expires_at: str
+
+
+class SupportCase(TypedDict):
+    id: str
+    type: SupportCaseType
+    subject: str
+    status: SupportCaseStatus
+    opened_by: str | None
+    """The email address of the person who opened it. Null when an API key did, and once they
+    deleted their account.
+    """
+    created_at: str
+    last_message_at: str
+
+
+class FullSupportCase(TypedDict):
+    id: str
+    type: SupportCaseType
+    subject: str
+    status: SupportCaseStatus
+    opened_by: str | None
+    """The email address of the person who opened it. Null when an API key did, and once they
+    deleted their account.
+    """
+    created_at: str
+    last_message_at: str
+    messages: list[SupportMessage]
+    """Newest first."""
+
+
+SupportCasePage = CursorPage[SupportCase]

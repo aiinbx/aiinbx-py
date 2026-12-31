@@ -36,6 +36,7 @@ from .._resources import (
     AsyncRawSandboxEmails,
     AsyncRawSandboxes,
     AsyncRawSpaces,
+    AsyncRawSupport,
     AsyncRawSuppressions,
     AsyncRawThreads,
     AsyncRawWebhookEndpoints,
@@ -43,6 +44,7 @@ from .._resources import (
     AsyncSandboxEmails,
     AsyncSandboxes,
     AsyncSpaces,
+    AsyncSupport,
     AsyncSuppressions,
     AsyncThreads,
     AsyncWebhookEndpoints,
@@ -74,6 +76,7 @@ from .._resources import (
     RawSandboxEmails,
     RawSandboxes,
     RawSpaces,
+    RawSupport,
     RawSuppressions,
     RawThreads,
     RawWebhookEndpoints,
@@ -81,6 +84,7 @@ from .._resources import (
     SandboxEmails,
     Sandboxes,
     Spaces,
+    Support,
     Suppressions,
     Threads,
     WebhookEndpoints,
@@ -128,6 +132,7 @@ class Resources:
         self.sandboxes = Sandboxes(client)
         self.claim_links = ClaimLinks(client)
         self.sandbox_emails = SandboxEmails(client)
+        self.support = Support(client)
         self.attachments = Attachments(client)
 
 
@@ -154,6 +159,7 @@ class RawResources:
         self.sandboxes = RawSandboxes(client)
         self.claim_links = RawClaimLinks(client)
         self.sandbox_emails = RawSandboxEmails(client)
+        self.support = RawSupport(client)
         self.attachments = RawAttachments(client)
 
 
@@ -180,6 +186,7 @@ class AsyncResources:
         self.sandboxes = AsyncSandboxes(client)
         self.claim_links = AsyncClaimLinks(client)
         self.sandbox_emails = AsyncSandboxEmails(client)
+        self.support = AsyncSupport(client)
         self.attachments = AsyncAttachments(client)
 
 
@@ -206,4 +213,5 @@ class AsyncRawResources:
         self.sandboxes = AsyncRawSandboxes(client)
         self.claim_links = AsyncRawClaimLinks(client)
         self.sandbox_emails = AsyncRawSandboxEmails(client)
+        self.support = AsyncRawSupport(client)
         self.attachments = AsyncRawAttachments(client)

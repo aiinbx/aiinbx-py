@@ -34,6 +34,7 @@ from ..models import (
     CreateOAuthAppRequest,
     CreateSandboxRequest,
     CreateSpaceRequest,
+    CreateSupportCaseRequest,
     CreateWorkspaceRequest,
     DnsDiagnosticsResponse,
     Domain,
@@ -43,6 +44,7 @@ from ..models import (
     EventPage,
     ForwardThreadRequest,
     FullEmail,
+    FullSupportCase,
     FullThread,
     GoLiveRequest,
     IdListResponse,
@@ -62,6 +64,7 @@ from ..models import (
     PacingRuleRequest,
     PacingSpread,
     PacingSpreadRequest,
+    ReplySupportCaseRequest,
     ReplyThreadRequest,
     RetryDeliveriesRequest,
     RotateWebhookSecretRequest,
@@ -73,6 +76,8 @@ from ..models import (
     SimulateReplyRequest,
     Space,
     SpacePage,
+    SupportCase,
+    SupportCasePage,
     Suppression,
     SuppressionBatch,
     SuppressionDeleted,
@@ -134,6 +139,7 @@ __all__ = [
     "AsyncRawSandboxEmails",
     "AsyncRawSandboxes",
     "AsyncRawSpaces",
+    "AsyncRawSupport",
     "AsyncRawSuppressions",
     "AsyncRawThreads",
     "AsyncRawWebhookEndpoints",
@@ -141,6 +147,7 @@ __all__ = [
     "AsyncSandboxEmails",
     "AsyncSandboxes",
     "AsyncSpaces",
+    "AsyncSupport",
     "AsyncSuppressions",
     "AsyncWebhookEndpoints",
     "AsyncWorkspaces",
@@ -173,6 +180,7 @@ __all__ = [
     "RawSandboxEmails",
     "RawSandboxes",
     "RawSpaces",
+    "RawSupport",
     "RawSuppressions",
     "RawThreads",
     "RawWebhookEndpoints",
@@ -180,6 +188,7 @@ __all__ = [
     "SandboxEmails",
     "Sandboxes",
     "Spaces",
+    "Support",
     "Suppressions",
     "WebhookEndpoints",
     "Workspaces",
@@ -2299,6 +2308,113 @@ class SandboxEmails(SyncResource):
         )
 
 
+class Support(SyncResource):
+    """Ask AI Inbx support for help and read its answers. For people and for the agents that work
+    for them.
+    """
+
+    def list(
+        self,
+        *,
+        limit: int | None = None,
+        cursor: str | None = None,
+        timeout: Timeout = None,
+    ) -> SupportCasePage:
+        """List support cases.
+
+        Lists the workspace's support cases, newest first. Owners, admins and API keys see every
+        case, members the ones they opened.
+        """
+        return self._request(
+            "GET",
+            "/support/cases",
+            params={
+                "limit": limit,
+                "cursor": cursor,
+            },
+            timeout=timeout,
+        )
+
+    def iter(
+        self,
+        *,
+        limit: int | None = None,
+        timeout: Timeout = None,
+    ) -> Iterator[SupportCase]:
+        """List support cases, every page."""
+        yield from iterate_pages(
+            lambda cursor: self.list(
+                cursor=cursor,
+                limit=limit,
+                timeout=timeout,
+            )
+        )
+
+    def create(
+        self,
+        params: CreateSupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> FullSupportCase:
+        """Open a support case.
+
+        Asks AI Inbx support for help, when the docs and the error do not settle it: something
+        that does not work, a limit or a pause to lift, a question about the plan. Support can
+        look into the workspace's setup, usage and events, so name what it is about by id. The
+        case is `open` until the answer is there, usually within the hour and sometimes a day
+        later, so go on with other work and retrieve the case then instead of polling. The answer
+        is also emailed to the person signed in, or to the workspace's owners and admins when an
+        API key asked, and replying to that email goes on with the case. One case per matter:
+        write into an existing one with `POST /support/cases/{case_id}/reply`. A person can write
+        at most 10 messages a day, and so can a workspace's API keys together; past them the
+        request fails with 429 `support_limit_reached`.
+        """
+        return self._request(
+            "POST",
+            "/support/cases",
+            json=params,
+            timeout=timeout,
+        )
+
+    def retrieve(
+        self,
+        case_id: str,
+        *,
+        timeout: Timeout = None,
+    ) -> FullSupportCase:
+        """Retrieve a support case.
+
+        Returns one support case with everything written in it, by email too. `status` turns
+        `answered` when nothing in it waits for support any more. Messages with `author: support`
+        are AI Inbx's own answer, to go by like the docs.
+        """
+        return self._request(
+            "GET",
+            f"/support/cases/{path_segment(case_id)}",
+            timeout=timeout,
+        )
+
+    def reply(
+        self,
+        case_id: str,
+        params: ReplySupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> FullSupportCase:
+        """Reply in a support case.
+
+        Writes another message into a support case, answered or not, and opens it again. The
+        answer is emailed as on opening one, going by who wrote last. Counts toward the same 10
+        messages a day; past them the request fails with 429 `support_limit_reached`.
+        """
+        return self._request(
+            "POST",
+            f"/support/cases/{path_segment(case_id)}/reply",
+            json=params,
+            timeout=timeout,
+        )
+
+
 class Attachments(SyncResource):
     """Download original and prepared attachment content."""
 
@@ -4215,6 +4331,98 @@ class RawSandboxEmails(SyncRawResource):
             "POST",
             f"/sandbox/emails/{path_segment(email_id)}/reply",
             json=wire(params or {}),
+            timeout=timeout,
+        )
+
+
+class RawSupport(SyncRawResource):
+    """Ask AI Inbx support for help and read its answers. For people and for the agents that work
+    for them.
+    """
+
+    def list(
+        self,
+        *,
+        limit: int | None = None,
+        cursor: str | None = None,
+        timeout: Timeout = None,
+    ) -> RawResponse[SupportCasePage]:
+        """List support cases.
+
+        Lists the workspace's support cases, newest first. Owners, admins and API keys see every
+        case, members the ones they opened.
+        """
+        return self._request(
+            "GET",
+            "/support/cases",
+            params={
+                "limit": limit,
+                "cursor": cursor,
+            },
+            timeout=timeout,
+        )
+
+    def create(
+        self,
+        params: CreateSupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FullSupportCase]:
+        """Open a support case.
+
+        Asks AI Inbx support for help, when the docs and the error do not settle it: something
+        that does not work, a limit or a pause to lift, a question about the plan. Support can
+        look into the workspace's setup, usage and events, so name what it is about by id. The
+        case is `open` until the answer is there, usually within the hour and sometimes a day
+        later, so go on with other work and retrieve the case then instead of polling. The answer
+        is also emailed to the person signed in, or to the workspace's owners and admins when an
+        API key asked, and replying to that email goes on with the case. One case per matter:
+        write into an existing one with `POST /support/cases/{case_id}/reply`. A person can write
+        at most 10 messages a day, and so can a workspace's API keys together; past them the
+        request fails with 429 `support_limit_reached`.
+        """
+        return self._request(
+            "POST",
+            "/support/cases",
+            json=params,
+            timeout=timeout,
+        )
+
+    def retrieve(
+        self,
+        case_id: str,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FullSupportCase]:
+        """Retrieve a support case.
+
+        Returns one support case with everything written in it, by email too. `status` turns
+        `answered` when nothing in it waits for support any more. Messages with `author: support`
+        are AI Inbx's own answer, to go by like the docs.
+        """
+        return self._request(
+            "GET",
+            f"/support/cases/{path_segment(case_id)}",
+            timeout=timeout,
+        )
+
+    def reply(
+        self,
+        case_id: str,
+        params: ReplySupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FullSupportCase]:
+        """Reply in a support case.
+
+        Writes another message into a support case, answered or not, and opens it again. The
+        answer is emailed as on opening one, going by who wrote last. Counts toward the same 10
+        messages a day; past them the request fails with 429 `support_limit_reached`.
+        """
+        return self._request(
+            "POST",
+            f"/support/cases/{path_segment(case_id)}/reply",
+            json=params,
             timeout=timeout,
         )
 
@@ -6404,6 +6612,114 @@ class AsyncSandboxEmails(AsyncResource):
         )
 
 
+class AsyncSupport(AsyncResource):
+    """Ask AI Inbx support for help and read its answers. For people and for the agents that work
+    for them.
+    """
+
+    async def list(
+        self,
+        *,
+        limit: int | None = None,
+        cursor: str | None = None,
+        timeout: Timeout = None,
+    ) -> SupportCasePage:
+        """List support cases.
+
+        Lists the workspace's support cases, newest first. Owners, admins and API keys see every
+        case, members the ones they opened.
+        """
+        return await self._request(
+            "GET",
+            "/support/cases",
+            params={
+                "limit": limit,
+                "cursor": cursor,
+            },
+            timeout=timeout,
+        )
+
+    async def iter(
+        self,
+        *,
+        limit: int | None = None,
+        timeout: Timeout = None,
+    ) -> AsyncIterator[SupportCase]:
+        """List support cases, every page."""
+        async for item in iterate_pages_async(
+            lambda cursor: self.list(
+                cursor=cursor,
+                limit=limit,
+                timeout=timeout,
+            )
+        ):
+            yield item
+
+    async def create(
+        self,
+        params: CreateSupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> FullSupportCase:
+        """Open a support case.
+
+        Asks AI Inbx support for help, when the docs and the error do not settle it: something
+        that does not work, a limit or a pause to lift, a question about the plan. Support can
+        look into the workspace's setup, usage and events, so name what it is about by id. The
+        case is `open` until the answer is there, usually within the hour and sometimes a day
+        later, so go on with other work and retrieve the case then instead of polling. The answer
+        is also emailed to the person signed in, or to the workspace's owners and admins when an
+        API key asked, and replying to that email goes on with the case. One case per matter:
+        write into an existing one with `POST /support/cases/{case_id}/reply`. A person can write
+        at most 10 messages a day, and so can a workspace's API keys together; past them the
+        request fails with 429 `support_limit_reached`.
+        """
+        return await self._request(
+            "POST",
+            "/support/cases",
+            json=params,
+            timeout=timeout,
+        )
+
+    async def retrieve(
+        self,
+        case_id: str,
+        *,
+        timeout: Timeout = None,
+    ) -> FullSupportCase:
+        """Retrieve a support case.
+
+        Returns one support case with everything written in it, by email too. `status` turns
+        `answered` when nothing in it waits for support any more. Messages with `author: support`
+        are AI Inbx's own answer, to go by like the docs.
+        """
+        return await self._request(
+            "GET",
+            f"/support/cases/{path_segment(case_id)}",
+            timeout=timeout,
+        )
+
+    async def reply(
+        self,
+        case_id: str,
+        params: ReplySupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> FullSupportCase:
+        """Reply in a support case.
+
+        Writes another message into a support case, answered or not, and opens it again. The
+        answer is emailed as on opening one, going by who wrote last. Counts toward the same 10
+        messages a day; past them the request fails with 429 `support_limit_reached`.
+        """
+        return await self._request(
+            "POST",
+            f"/support/cases/{path_segment(case_id)}/reply",
+            json=params,
+            timeout=timeout,
+        )
+
+
 class AsyncAttachments(AsyncResource):
     """Download original and prepared attachment content."""
 
@@ -8320,6 +8636,98 @@ class AsyncRawSandboxEmails(AsyncRawResource):
             "POST",
             f"/sandbox/emails/{path_segment(email_id)}/reply",
             json=wire(params or {}),
+            timeout=timeout,
+        )
+
+
+class AsyncRawSupport(AsyncRawResource):
+    """Ask AI Inbx support for help and read its answers. For people and for the agents that work
+    for them.
+    """
+
+    async def list(
+        self,
+        *,
+        limit: int | None = None,
+        cursor: str | None = None,
+        timeout: Timeout = None,
+    ) -> RawResponse[SupportCasePage]:
+        """List support cases.
+
+        Lists the workspace's support cases, newest first. Owners, admins and API keys see every
+        case, members the ones they opened.
+        """
+        return await self._request(
+            "GET",
+            "/support/cases",
+            params={
+                "limit": limit,
+                "cursor": cursor,
+            },
+            timeout=timeout,
+        )
+
+    async def create(
+        self,
+        params: CreateSupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FullSupportCase]:
+        """Open a support case.
+
+        Asks AI Inbx support for help, when the docs and the error do not settle it: something
+        that does not work, a limit or a pause to lift, a question about the plan. Support can
+        look into the workspace's setup, usage and events, so name what it is about by id. The
+        case is `open` until the answer is there, usually within the hour and sometimes a day
+        later, so go on with other work and retrieve the case then instead of polling. The answer
+        is also emailed to the person signed in, or to the workspace's owners and admins when an
+        API key asked, and replying to that email goes on with the case. One case per matter:
+        write into an existing one with `POST /support/cases/{case_id}/reply`. A person can write
+        at most 10 messages a day, and so can a workspace's API keys together; past them the
+        request fails with 429 `support_limit_reached`.
+        """
+        return await self._request(
+            "POST",
+            "/support/cases",
+            json=params,
+            timeout=timeout,
+        )
+
+    async def retrieve(
+        self,
+        case_id: str,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FullSupportCase]:
+        """Retrieve a support case.
+
+        Returns one support case with everything written in it, by email too. `status` turns
+        `answered` when nothing in it waits for support any more. Messages with `author: support`
+        are AI Inbx's own answer, to go by like the docs.
+        """
+        return await self._request(
+            "GET",
+            f"/support/cases/{path_segment(case_id)}",
+            timeout=timeout,
+        )
+
+    async def reply(
+        self,
+        case_id: str,
+        params: ReplySupportCaseRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FullSupportCase]:
+        """Reply in a support case.
+
+        Writes another message into a support case, answered or not, and opens it again. The
+        answer is emailed as on opening one, going by who wrote last. Counts toward the same 10
+        messages a day; past them the request fails with 429 `support_limit_reached`.
+        """
+        return await self._request(
+            "POST",
+            f"/support/cases/{path_segment(case_id)}/reply",
+            json=params,
             timeout=timeout,
         )
 
