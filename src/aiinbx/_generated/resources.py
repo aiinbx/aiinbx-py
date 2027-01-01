@@ -42,6 +42,7 @@ from ..models import (
     Email,
     EmailPage,
     EventPage,
+    FeedbackReceipt,
     ForwardThreadRequest,
     FullEmail,
     FullSupportCase,
@@ -72,6 +73,7 @@ from ..models import (
     SendDraftRequest,
     SendEmailRequest,
     SendEmailResponse,
+    SendFeedbackRequest,
     SimulateInboundEmailRequest,
     SimulateReplyRequest,
     Space,
@@ -117,6 +119,7 @@ __all__ = [
     "AsyncDomains",
     "AsyncEmails",
     "AsyncEvents",
+    "AsyncFeedback",
     "AsyncInvitations",
     "AsyncMailboxes",
     "AsyncMembers",
@@ -130,6 +133,7 @@ __all__ = [
     "AsyncRawDomains",
     "AsyncRawEmails",
     "AsyncRawEvents",
+    "AsyncRawFeedback",
     "AsyncRawInvitations",
     "AsyncRawMailboxes",
     "AsyncRawMembers",
@@ -156,6 +160,7 @@ __all__ = [
     "Domains",
     "Emails",
     "Events",
+    "Feedback",
     "GeneratedAsyncThreads",
     "GeneratedThreads",
     "Invitations",
@@ -171,6 +176,7 @@ __all__ = [
     "RawDomains",
     "RawEmails",
     "RawEvents",
+    "RawFeedback",
     "RawInvitations",
     "RawMailboxes",
     "RawMembers",
@@ -2415,6 +2421,34 @@ class Support(SyncResource):
         )
 
 
+class Feedback(SyncResource):
+    """Tell the AI Inbx team what got in the way of building on it. Mostly for agents, which find
+    the rough edges first.
+    """
+
+    def send(
+        self,
+        params: SendFeedbackRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> FeedbackReceipt:
+        """Send feedback.
+
+        Tells the AI Inbx team what got in your way — a wrong or confusing error, unclear docs, a
+        missing feature, a workaround you needed — once the person you work for has agreed to
+        send it; it is optional, and nobody answers it. For an answer, open a support case (`POST
+        /support/cases`). One report per matter. It takes a key of any scope. A report is kept
+        for 12 months, even when its workspace is deleted before. A workspace can send 20 a day;
+        past them the request fails with 429 `feedback_limit_reached`.
+        """
+        return self._request(
+            "POST",
+            "/feedback",
+            json=params,
+            timeout=timeout,
+        )
+
+
 class Attachments(SyncResource):
     """Download original and prepared attachment content."""
 
@@ -4422,6 +4456,34 @@ class RawSupport(SyncRawResource):
         return self._request(
             "POST",
             f"/support/cases/{path_segment(case_id)}/reply",
+            json=params,
+            timeout=timeout,
+        )
+
+
+class RawFeedback(SyncRawResource):
+    """Tell the AI Inbx team what got in the way of building on it. Mostly for agents, which find
+    the rough edges first.
+    """
+
+    def send(
+        self,
+        params: SendFeedbackRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FeedbackReceipt]:
+        """Send feedback.
+
+        Tells the AI Inbx team what got in your way — a wrong or confusing error, unclear docs, a
+        missing feature, a workaround you needed — once the person you work for has agreed to
+        send it; it is optional, and nobody answers it. For an answer, open a support case (`POST
+        /support/cases`). One report per matter. It takes a key of any scope. A report is kept
+        for 12 months, even when its workspace is deleted before. A workspace can send 20 a day;
+        past them the request fails with 429 `feedback_limit_reached`.
+        """
+        return self._request(
+            "POST",
+            "/feedback",
             json=params,
             timeout=timeout,
         )
@@ -6720,6 +6782,34 @@ class AsyncSupport(AsyncResource):
         )
 
 
+class AsyncFeedback(AsyncResource):
+    """Tell the AI Inbx team what got in the way of building on it. Mostly for agents, which find
+    the rough edges first.
+    """
+
+    async def send(
+        self,
+        params: SendFeedbackRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> FeedbackReceipt:
+        """Send feedback.
+
+        Tells the AI Inbx team what got in your way — a wrong or confusing error, unclear docs, a
+        missing feature, a workaround you needed — once the person you work for has agreed to
+        send it; it is optional, and nobody answers it. For an answer, open a support case (`POST
+        /support/cases`). One report per matter. It takes a key of any scope. A report is kept
+        for 12 months, even when its workspace is deleted before. A workspace can send 20 a day;
+        past them the request fails with 429 `feedback_limit_reached`.
+        """
+        return await self._request(
+            "POST",
+            "/feedback",
+            json=params,
+            timeout=timeout,
+        )
+
+
 class AsyncAttachments(AsyncResource):
     """Download original and prepared attachment content."""
 
@@ -8727,6 +8817,34 @@ class AsyncRawSupport(AsyncRawResource):
         return await self._request(
             "POST",
             f"/support/cases/{path_segment(case_id)}/reply",
+            json=params,
+            timeout=timeout,
+        )
+
+
+class AsyncRawFeedback(AsyncRawResource):
+    """Tell the AI Inbx team what got in the way of building on it. Mostly for agents, which find
+    the rough edges first.
+    """
+
+    async def send(
+        self,
+        params: SendFeedbackRequest,
+        *,
+        timeout: Timeout = None,
+    ) -> RawResponse[FeedbackReceipt]:
+        """Send feedback.
+
+        Tells the AI Inbx team what got in your way — a wrong or confusing error, unclear docs, a
+        missing feature, a workaround you needed — once the person you work for has agreed to
+        send it; it is optional, and nobody answers it. For an answer, open a support case (`POST
+        /support/cases`). One report per matter. It takes a key of any scope. A report is kept
+        for 12 months, even when its workspace is deleted before. A workspace can send 20 a day;
+        past them the request fails with 429 `feedback_limit_reached`.
+        """
+        return await self._request(
+            "POST",
+            "/feedback",
             json=params,
             timeout=timeout,
         )

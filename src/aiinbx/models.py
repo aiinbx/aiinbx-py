@@ -743,6 +743,19 @@ SupportMessage = TypedDict(
 )
 
 
+FeedbackType = Literal["broken", "confusing", "missing", "other"]
+"""What kind of thing it was: `broken` (it fails, or does something other than documented),
+`confusing` (an error, a name or a docs page that misled), `missing` (something the work needed
+and there is no way to do), `other` (anything else, praise included).
+"""
+
+
+FeedbackImpact = Literal["blocked", "worked_around", "minor"]
+"""What it did to your work: `blocked` (the work could not be finished), `worked_around` (it was
+finished another way), `minor` (it only took longer).
+"""
+
+
 class SenderObject(TypedDict):
     name: NotRequired[str]
     address: str
@@ -1449,6 +1462,16 @@ class ReplySupportCaseRequest(TypedDict):
     attachments: NotRequired[list[AttachmentInput]]
     """Files attached, such as screenshots or logs, at most 20 and 3 MB decoded in total:
     `filename`, `content_type` and `content` in base64.
+    """
+
+
+class SendFeedbackRequest(TypedDict):
+    type: FeedbackType
+    impact: NotRequired[FeedbackImpact]
+    text: str
+    """What you were trying to do, what happened and what you expected, in any language. Name the
+    operation, command or docs page, and of a failed request its `code` and `request_id`. Leave
+    out API keys, personal data and what emails say.
     """
 
 
@@ -2358,3 +2381,8 @@ class FullSupportCase(TypedDict):
 
 
 SupportCasePage = CursorPage[SupportCase]
+
+
+class FeedbackReceipt(TypedDict):
+    id: str
+    created_at: str

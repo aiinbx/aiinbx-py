@@ -14,6 +14,7 @@ from .._resources import (
     AsyncDomains,
     AsyncEmails,
     AsyncEvents,
+    AsyncFeedback,
     AsyncInvitations,
     AsyncMailboxes,
     AsyncMembers,
@@ -27,6 +28,7 @@ from .._resources import (
     AsyncRawDomains,
     AsyncRawEmails,
     AsyncRawEvents,
+    AsyncRawFeedback,
     AsyncRawInvitations,
     AsyncRawMailboxes,
     AsyncRawMembers,
@@ -54,6 +56,7 @@ from .._resources import (
     Domains,
     Emails,
     Events,
+    Feedback,
     Invitations,
     Mailboxes,
     Members,
@@ -67,6 +70,7 @@ from .._resources import (
     RawDomains,
     RawEmails,
     RawEvents,
+    RawFeedback,
     RawInvitations,
     RawMailboxes,
     RawMembers,
@@ -133,6 +137,7 @@ class Resources:
         self.claim_links = ClaimLinks(client)
         self.sandbox_emails = SandboxEmails(client)
         self.support = Support(client)
+        self.feedback = Feedback(client)
         self.attachments = Attachments(client)
 
 
@@ -160,6 +165,7 @@ class RawResources:
         self.claim_links = RawClaimLinks(client)
         self.sandbox_emails = RawSandboxEmails(client)
         self.support = RawSupport(client)
+        self.feedback = RawFeedback(client)
         self.attachments = RawAttachments(client)
 
 
@@ -187,6 +193,7 @@ class AsyncResources:
         self.claim_links = AsyncClaimLinks(client)
         self.sandbox_emails = AsyncSandboxEmails(client)
         self.support = AsyncSupport(client)
+        self.feedback = AsyncFeedback(client)
         self.attachments = AsyncAttachments(client)
 
 
@@ -214,4 +221,5 @@ class AsyncRawResources:
         self.claim_links = AsyncRawClaimLinks(client)
         self.sandbox_emails = AsyncRawSandboxEmails(client)
         self.support = AsyncRawSupport(client)
+        self.feedback = AsyncRawFeedback(client)
         self.attachments = AsyncRawAttachments(client)
